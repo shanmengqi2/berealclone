@@ -1,56 +1,121 @@
-# Welcome to your Expo app 👋
+# BeReal Clone
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A React Native learning project that recreates the core rhythm of BeReal: authenticated users can publish one active photo post, view a feed of active posts, replace their current post, and maintain a lightweight profile.
 
-## Get started
+The project is built with Expo SDK 56 and Expo Router. Before changing Expo-specific code, check the versioned SDK reference at <https://docs.expo.dev/versions/v56.0.0/>.
 
-1. Install dependencies
+## App Features
 
-   ```bash
-   npm install
-   ```
+- Email and password authentication with Supabase Auth.
+- Protected routing that sends signed-out users to the auth flow and signed-in users to the main tabs.
+- Signup, login, and onboarding screens for collecting display name, username, and profile photo.
+- Home feed with active photo posts, author details, post age, and time remaining.
+- Photo creation from the camera or photo library with an optional description.
+- One active post per user. Creating a new post deactivates the user's previous active post.
+- Posts expire after 24 hours.
+- Profile screen with avatar upload, account information, and sign-out.
+- Seed script for generating demo users and posts in Supabase.
 
-2. Start the app
+## Tech Stack
 
-   ```bash
-   npx expo start
-   ```
+- Expo SDK 56 with React Native 0.85.3 and React 19.2.3.
+- Expo Router for file-based navigation.
+- Expo Router native tabs via `expo-router/unstable-native-tabs`.
+- Supabase for authentication, database records, and image storage.
+- `@react-native-async-storage/async-storage` for persisted Supabase sessions.
+- `expo-image-picker` for camera and photo library access.
+- `expo-image` for remote image rendering.
+- `expo-file-system` for converting local image URIs into uploadable bytes.
+- TypeScript with the Expo TypeScript configuration.
 
-In the output, you'll find options to open the app in a
+## Project Structure
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```text
+src/
+  app/
+    _layout.tsx              Root auth-aware route guard
+    (auth)/                  Login, signup, and onboarding flow
+    (tabs)/                  Authenticated Home and Profile tabs
+    components/              Shared UI components
+  context/
+    AuthContext.tsx          Supabase auth/session/profile state
+  hooks/
+    usePosts.ts              Feed loading and post creation logic
+  lib/
+    date-helper.ts           Feed time formatting helpers
+    supabase/
+      client.ts              Supabase client setup
+      storage.ts             Profile and post image uploads
+  scripts/
+    seed.ts                  Supabase demo data seeding
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Native projects are present in `ios/` and `android/`, so the app can be run as an Expo development build rather than only through Expo Go.
 
-### Other setup steps
+## Supabase Requirements
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+Create a Supabase project with:
 
-## Learn more
+- Auth email/password enabled.
+- A `profiles` table used by the app with fields such as `id`, `name`, `username`, `profile_image_url`, and `onboarding_completed`.
+- A `posts` table used by the feed with fields such as `id`, `user_id`, `image_url`, `description`, `created_at`, `expires_at`, and `is_active`.
+- Public or policy-accessible storage buckets named `profiles` and `posts`.
+- Row Level Security policies that allow authenticated users to read feed/profile data and update their own records.
 
-To learn more about developing your project with Expo, look at the following resources:
+Local environment variables:
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+EXPO_PUBLIC_SUPABASE_URL=your-supabase-url
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-anon-or-publishable-key
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key-for-seeding-only
+```
 
-## Join the community
+Keep `SUPABASE_SERVICE_ROLE_KEY` out of client code. It is only used by `npm run seed`.
 
-Join our community of developers creating universal apps.
+## Local Development
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Install dependencies:
+
+```bash
+npm install
+```
+
+Start the Expo dev server:
+
+```bash
+npm run start
+```
+
+Run a native development build:
+
+```bash
+npm run ios
+npm run android
+```
+
+Run the web target:
+
+```bash
+npm run web
+```
+
+Seed Supabase with demo users and active posts:
+
+```bash
+npm run seed
+```
+
+Run linting:
+
+```bash
+npm run lint
+```
+
+## Development Notes
+
+- The app entry point is `expo-router/entry`, configured in `package.json`.
+- Root navigation lives in `src/app/_layout.tsx`; it checks the Supabase-backed auth context and redirects between `(auth)` and `(tabs)`.
+- Image uploads go through `src/lib/supabase/storage.ts`, which writes profile images to the `profiles` bucket and post images to the `posts` bucket.
+- Feed state is managed by `usePosts`, which loads active, unexpired posts and joins each post with its profile data.
+- App config in `app.json` declares camera and photo library permissions for iOS.
+- `postinstall` runs `scripts/patch-dev-loading-view.js`, so dependency installs may apply a local development patch.
